@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>US Nuclear Reactor Live Output & Jobs</title>
+    <link rel="stylesheet" href="https://jsdelivr.net">
+</head>
+<body>
+    <main class="container">
+        <header>
+            <h1>⚛️ US Nuclear Reactor Live Output & Jobs</h1>
+            <p>Daily power generation across the U.S. commercial nuclear fleet (sourced from the <a href="https://www.nrc.gov/reactors/ql-reactors" target="_blank">U.S. NRC</a>) plus open industry roles.</p>
+        </header>
+
+        <!-- Summary Cards -->
+        <section class="grid">
+            <article>
+                <small>NRC Report Date</small>
+                <h3>{{LAST_UPDATED}}</h3>
+            </article>
+            <article>
+                <small>Reactors Online</small>
+                <h3>{{ONLINE_COUNT}} / {{TOTAL_COUNT}}</h3>
+            </article>
+            <article>
+                <small>Est. Live Fleet Output</small>
+                <h3>{{TOTAL_MW}} MW</h3>
+            </article>
+        </section>
+
+        <!-- Featured Nuclear Jobs Section (Monetizable!) -->
+        <section>
+            <h2>💼 Featured Nuclear Jobs</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Role</th>
+                        <th>Company / Organization</th>
+                        <th>Location</th>
+                        <th>Apply</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{JOB_ROWS}}
+                </tbody>
+            </table>
+            <p>
+                <small>
+                    <strong>More Job Boards:</strong>
+                    <a href="https://usajobs.gov" target="_blank">USAJOBS (NRC & DOE)</a> •
+                    <a href="https://ans.org" target="_blank">American Nuclear Society</a> •
+                    <a href="https://nei.org" target="_blank">Nuclear Energy Institute</a>
+                </small>
+            </p>
+        </section>
+
+        <hr>
+
+        <!-- Live NRC Reactor Status Table -->
+        <section>
+            <h2>⚡ Live Reactor Status & Megawatt Output</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Reactor Unit</th>
+                        <th>Output (%)</th>
+                        <th>Live Generation (MW)</th>
+                        <th>Status</th>
+                        <th>NRC Info</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{TABLE_ROWS}}
+                </tbody>
+            </table>
+        </section>
+
+        <footer>
+            <small>
+                Live percentage data from the <a href="https://nrc.gov" target="_blank">NRC Daily Power Reactor Status Report</a>. MW output is estimated from rated net MWe capacity.
+            </small>
+        </footer>
+    </main>
+</body>
+</html>
