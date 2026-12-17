@@ -1,0 +1,164 @@
+import urllib.request
+import urllib.parse
+
+# 1. Rated Net Megawatt (MWe) Capacity for U.S. Reactors (used to calculate live MW)
+REACTOR_CAPACITY_MW = {
+    "Arkansas Nuclear 1": 836, "Arkansas Nuclear 2": 988,
+    "Beaver Valley 1": 908, "Beaver Valley 2": 905,
+    "Braidwood 1": 1194, "Braidwood 2": 1160,
+    "Browns Ferry 1": 1256, "Browns Ferry 2": 1259, "Browns Ferry 3": 1260,
+    "Brunswick 1": 938, "Brunswick 2": 932,
+    "Byron 1": 1164, "Byron 2": 1136,
+    "Callaway": 1215, "Calvert Cliffs 1": 877, "Calvert Cliffs 2": 855,
+    "Catawba 1": 1160, "Catawba 2": 1150,
+    "Clinton": 1062, "Columbia Generating Station": 1174,
+    "Comanche Peak 1": 1205, "Comanche Peak 2": 1195,
+    "Cooper": 769, "Davis-Besse": 894,
+    "Diablo Canyon 1": 1138, "Diablo Canyon 2": 1118,
+    "Dresden 2": 894, "Dresden 3": 879,
+    "Farley 1": 874, "Farley 2": 883,
+    "Fermi 2": 1141, "FitzPatrick": 813,
+    "Ginna": 560, "Grand Gulf 1": 1401,
+    "Harris 1": 964, "Hatch 1": 876, "Hatch 2": 883,
+    "Hope Creek 1": 1172, "LaSalle 1": 1137, "LaSalle 2": 1140,
+    "Limerick 1": 1134, "Limerick 2": 1134,
+    "McGuire 1": 1158, "McGuire 2": 1158,
+    "Millstone 2": 869, "Millstone 3": 1210,
+    "Monticello": 628, "Nine Mile Point 1": 613, "Nine Mile Point 2": 1277,
+    "North Anna 1": 948, "North Anna 2": 944,
+    "Oconee 1": 847, "Oconee 2": 848, "Oconee 3": 859,
+    "Palisades": 805, "Palo Verde 1": 1311, "Palo Verde 2": 1314, "Palo Verde 3": 1312,
+    "Peach Bottom 2": 1300, "Peach Bottom 3": 1331,
+    "Perry 1": 1240, "Point Beach 1": 591, "Point Beach 2": 591,
+    "Prairie Island 1": 522, "Prairie Island 2": 519,
+    "Quad Cities 1": 908, "Quad Cities 2": 911,
+    "River Bend 1": 967, "Robinson 2": 741,
+    "Saint Lucie 1": 981, "Saint Lucie 2": 987,
+    "Salem 1": 1169, "Salem 2": 1158,
+    "Seabrook 1": 1246, "Sequoyah 1": 1152, "Sequoyah 2": 1139,
+    "South Texas 1": 1280, "South Texas 2": 1280,
+    "Summer": 973, "Surry 1": 838, "Surry 2": 838,
+    "Susquehanna 1": 1257, "Susquehanna 2": 1257,
+    "Turkey Point 3": 837, "Turkey Point 4": 821,
+    "Vogtle 1": 1150, "Vogtle 2": 1152, "Vogtle 3": 1114, "Vogtle 4": 1114,
+    "Waterford 3": 1168, "Watts Bar 1": 1157, "Watts Bar 2": 1164,
+    "Wolf Creek 1": 1200
+}
+
+# 2. Featured Nuclear Jobs (Edit this list anytime to add paid listings!)
+JOBS = [
+    {
+        "title": "Nuclear Engineer / Reactor Inspector",
+        "company": "U.S. Nuclear Regulatory Commission (NRC)",
+        "location": "Rockville, MD / Hybrid",
+        "url": "https://usajobs.gov"
+    },
+    {
+        "title": "Senior Reactor Operator (SRO) & Operations Roles",
+        "company": "Constellation Energy",
+        "location": "Multiple U.S. Sites",
+        "url": "https://constellationenergy.com"
+    },
+    {
+        "title": "SMR Nuclear Systems & Licensing Engineers",
+        "company": "TerraPower",
+        "location": "Bellevue, WA / Kemmerer, WY",
+        "url": "https://terrapower.com"
+    },
+    {
+        "title": "Advanced Reactor Engineering & Technicians",
+        "company": "Kairos Power",
+        "location": "Alameda, CA / Oak Ridge, TN",
+        "url": "https://kairospower.com"
+    }
+]
+
+def get_capacity(unit_name):
+    if unit_name in REACTOR_CAPACITY_MW:
+        return REACTOR_CAPACITY_MW[unit_name]
+    for key, mw in REACTOR_CAPACITY_MW.items():
+        if key.lower() in unit_name.lower() or unit_name.lower() in key.lower():
+            return mw
+    return 1000  # Fallback average if NRC slightly changes a unit spelling
+
+# 3. Fetch live daily reactor power report from the NRC
+url = "https://nrc.gov"
+req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+raw_data = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", errors="ignore")
+
+lines = [line.strip() for line in raw_data.strip().splitlines() if line.strip()]
+latest_raw_date = lines[1].split("|")[0].strip()
+clean_date = latest_raw_date.split(" ")[0]
+
+reactors = []
+for line in lines[1:]:
+    parts = line.split("|")
+    if len(parts) >= 3 and parts[0].strip() == latest_raw_date:
+        unit_name = parts[1].strip()
+        try:
+            power_pct = int(float(parts[2].strip()))
+        except ValueError:
+            power_pct = 0
+        max_mw = get_capacity(unit_name)
+        live_mw = round(max_mw * (power_pct / 100))
+        reactors.append((unit_name, power_pct, live_mw, max_mw))
+
+# Sort: offline/reduced-power reactors first, then alphabetically
+reactors.sort(key=lambda r: (r[1] == 100, r[1], r[0]))
+
+# 4. Build summary stats & HTML rows
+total_count = len(reactors)
+online_count = sum(1 for r in reactors if r[1] > 0)
+total_live_mw = sum(r[2] for r in reactors)
+
+reactor_rows_html = ""
+for unit_name, power_pct, live_mw, max_mw in reactors:
+    if power_pct == 100:
+        status = "🟢 Online"
+    elif power_pct > 0:
+        status = "🟡 Ramping / Reduced"
+    else:
+        status = "🔴 Offline / Refueling"
+
+    query = urllib.parse.quote(f"{unit_name} nuclear reactor site:nrc.gov")
+    nrc_link = f"https://google.com{query}"
+
+    reactor_rows_html += (
+        f"<tr>"
+        f"<td><strong>{unit_name}</strong></td>"
+        f"<td>{power_pct}%</td>"
+        f"<td>{live_mw:,} / {max_mw:,} MW</td>"
+        f"<td>{status}</td>"
+        f"<td><a href='{nrc_link}' target='_blank'>NRC Docs ↗</a></td>"
+        f"</tr>\n"
+    )
+
+job_rows_html = ""
+for job in JOBS:
+    job_rows_html += (
+        f"<tr>"
+        f"<td><strong>{job['title']}</strong></td>"
+        f"<td>{job['company']}</td>"
+        f"<td>{job['location']}</td>"
+        f"<td><a href='{job['url']}' target='_blank'>View Role ↗</a></td>"
+        f"</tr>\n"
+    )
+
+# 5. Inject everything into template.html and save index.html
+with open("template.html", "r", encoding="utf-8") as f:
+    template = f.read()
+
+final_html = (
+    template
+    .replace("{{LAST_UPDATED}}", clean_date)
+    .replace("{{ONLINE_COUNT}}", str(online_count))
+    .replace("{{TOTAL_COUNT}}", str(total_count))
+    .replace("{{TOTAL_MW}}", f"{total_live_mw:,}")
+    .replace("{{JOB_ROWS}}", job_rows_html)
+    .replace("{{TABLE_ROWS}}", reactor_rows_html)
+)
+
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(final_html)
+
+print(f"Built index.html: {total_count} reactors, {total_live_mw:,} MW live output.")
